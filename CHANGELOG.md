@@ -25,6 +25,39 @@ a call that this very instance fails, which is the exact failure this simulator
 exists to catch. `test_caps_is_filtered_by_conformance_level` asserts both halves
 together: absent from `CAPS` **and** rejected in fact.
 
+### `mc1` profile re-synced to firmware 1.20.0
+
+The profile claimed `fw=1.17.0` while the firmware was at **1.20.0**, and the
+bootloader string `bl=1.4.0` while it was at **1.5.2**.
+
+⚠️ **One default was actually wrong, by 27 %:** `batt.divider_ratio` was `5.7`
+against the firmware's `7.267`, moved in FW 1.19.1 for the R15 rework. Every
+other one of the 63 keys matched on default, min **and** max — so the drift was
+narrow, but it was in the key that converts the ADC reading to a battery
+voltage.
+
+⭐ **Why it went unseen for three releases.** The only check was an orcp-python
+integration test, and it **skips when orcp-sim is not installed** — which was
+the default, because orcp-sim was not in orcp-python's dev extras. A test that
+skips silently is not a test. orcp-sim is now a dev dependency there, so it
+runs; the pins have been bumped to 1.20.0 / 1.5.2.
+
+### `tools/check_mc1_profile.py`
+
+Makes the re-sync a command rather than an archaeology session. It reads the
+firmware's own key table, `config_fill_defaults` assignments and `DEFAULT_*`
+macros out of `App/Src/config.c`, resolves each dotted key to its
+default/min/max, and exits non-zero on any disagreement.
+
+```
+tools/check_mc1_profile.py /path/to/MC1/App/Src/config.c
+```
+
+📋 Three defaults stay unresolved and are reported rather than guessed at:
+`motor.max_rads` and `batt.divider_ratio` are macros from other headers, and
+`kin.max_v` is an expression. Those need an eye on the headers; the other 60
+resolve automatically.
+
 ### `mc1` profile: `CAPS` removed from `not_modelled`
 
 The profile emulates 16 of the controller's 20 commands, up from 15. `ENC`,
