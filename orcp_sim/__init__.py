@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ORCP Reference Simulator — conformant to ORCP v1.1.
+ORCP Reference Simulator — conformant to ORCP v1.2.
 
 Creates a virtual serial port (PTY) — or a WebSocket (`--ws`) — that emulates an
 ORCP controller. Connect test scripts, client libraries, or ROS 2 nodes and
@@ -10,9 +10,9 @@ Conformance level (§9) is selectable with --level (1/2/3, default 2).
 
 Implementation profiles (--profile) describe a specific controller's ORCP
 surface (identity, config-key set, vendor command modes, push events) layered
-over the generic v1.1 core:
+over the generic v1.2 core:
 
-    --profile base   generic, fully-conformant ORCP v1.1 controller  [default]
+    --profile base   generic, fully-conformant ORCP v1.2 controller  [default]
     --profile mc1    First Layer Robotics MC1 (63-key surface, ! WARN AUX5V, ...)
 
 Only `base` (the standard reference, which must not drift) is built into the
@@ -129,7 +129,7 @@ COMMAND_KV_KEYS = {
 #                   can, the least a profile can do is admit what it leaves out.
 #
 # ⚠️ config_decimals, coast_park and stop_hold describe VENDOR EXTENSIONS, not
-# ORCP v1.1. They default off so `base` stays a clean reference implementation
+# ORCP v1.2. They default off so `base` stays a clean reference implementation
 # of the standard — a host that works against `base` uses nothing vendor-specific.
 # ---------------------------------------------------------------------------
 
@@ -160,7 +160,7 @@ BASE_PROFILE = {
     "warns": ["BATT"],
     "battery": "percent",
     "aux5v": False,
-    # Vendor extensions, all off: `base` is the ORCP v1.1 reference surface.
+    # Vendor extensions, all off: `base` is the ORCP v1.2 reference surface.
     "config_decimals": 3,
     "coast_park": False,
     "stop_hold": False,
@@ -193,7 +193,7 @@ def load_profile_file(path):
     The JSON mirrors BASE_PROFILE's shape. Two conveniences bridge JSON and the
     Python schema: the ``int_keys`` and ``warns`` fields are JSON arrays here
     and coerced to sets; ``config`` rows are ``[name, default, min, max]`` arrays
-    and coerced to tuples. Optional behaviour flags default to a generic v1.1
+    and coerced to tuples. Optional behaviour flags default to a generic v1.2
     controller.
 
     Validation is deliberately strict and gives a clear message on the common

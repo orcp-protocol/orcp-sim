@@ -7,7 +7,7 @@ Reference simulator for the [Open Robot Control Protocol (ORCP)](https://github.
 library](https://github.com/orcp-protocol/orcp-python), or a ROS 2 node — at the
 device path it prints, and develop against the protocol with no hardware.
 
-It implements **ORCP v1.1** and runs a 100 Hz control loop with PID, a motor
+It implements **ORCP v1.2** and runs a 100 Hz control loop with PID, a motor
 model, encoder quantisation, the mandatory safety system, and streaming
 telemetry.
 
@@ -40,7 +40,7 @@ orcp-sim --estop              # start with the e-stop active
 On start it prints the serial device path:
 
 ```
-ORCP Reference Simulator — proto ORCP/1.1, fw 1.1.0, Level 2
+ORCP Reference Simulator — proto ORCP/1.2, fw 1.1.0, Level 2
 Serial device: /dev/ttys004
 ```
 
@@ -53,7 +53,7 @@ PING
 CAPS
 <<< OK CAPS cmd=PING,CAPS,CMD_VEL,WHEEL,STOP,STATUS,ENABLE,PRESET,INFO,HB,STREAM,GET,SET,SAVE,LOAD,DEFAULTS
 INFO
-<<< OK INFO fw=1.1.0 hw=ORCP-SIM proto=ORCP/1.1 vendor=ORCP-Project model=reference-sim level=2 uuid=00SIMULATED00FF
+<<< OK INFO fw=1.1.0 hw=ORCP-SIM proto=ORCP/1.2 vendor=ORCP-Project model=reference-sim level=2 uuid=00SIMULATED00FF
 PRESET NORMAL
 <<< OK PRESET name=NORMAL timeout_ms=250 enable_required=1 hb_required=1 duty_limit=0.900
 ENABLE ON
@@ -77,7 +77,7 @@ flag. Commands above the active level return `ERR code=BAD_CMD`.
 
 `CAPS` (ORCP v1.2) is OPTIONAL at every level, so the simulator answers it at all three. Its reply is filtered by the configured level — a Level 1 instance does not advertise `GET`, because a Level 1 instance rejects `GET`.
 
-Notable v1.1 behaviours the simulator demonstrates:
+Notable v1.2 behaviours the simulator demonstrates:
 
 - `WHEEL` defaults to **rad/s closed-loop** velocity; open-loop duty is opt-in
   via the vendor extension `mode=DUTY`.
@@ -93,7 +93,7 @@ Notable v1.1 behaviours the simulator demonstrates:
 
 A **profile** makes the simulator emulate a specific controller — its identity,
 config-key surface, vendor command modes, and push events — layered over the
-generic v1.1 core.
+generic v1.2 core.
 
 A profile is **declarative data**, not code. Exactly one profile — `base`, the
 standard reference — is built into the core; every other profile (including
@@ -106,8 +106,8 @@ Select a bundled profile by name with `--profile`, or load your own file with
 
 | Profile | Ships as | What it emulates |
 |---------|----------|------------------|
-| `base` (default) | built into the core | Generic, fully-conformant ORCP v1.1 controller — the standard reference (15 standard §7 config keys). |
-| `mc1` | `orcp_sim/profiles/mc1.json` | First Layer Robotics MC1 at **FW 1.13.0 / CONFIG 25**: the full **63-key** config surface, `hw=MC1` / `bl=` in `INFO`, the `! WARN AUX5V` vendor push, six-decimal `GET`, self-parking `STOP COAST` and `STOP … HOLD`. |
+| `base` (default) | built into the core | Generic, fully-conformant ORCP v1.2 controller — the standard reference (15 standard §7 config keys). |
+| `mc1` | `orcp_sim/profiles/mc1.json` | First Layer Robotics MC1 at **FW 1.20.1 / CONFIG 25**: the full **63-key** config surface, `hw=MC1` / `bl=` in `INFO`, the `! WARN AUX5V` vendor push, six-decimal `GET`, self-parking `STOP COAST` and `STOP … HOLD`. |
 
 ```bash
 orcp-sim --profile mc1 --ws 8765      # emulate an MC1 over WebSocket
@@ -119,7 +119,7 @@ vendor-specific surface.
 
 ### Vendor extensions modelled (MC1)
 
-Two behaviours beyond ORCP v1.1 are modelled, because host code written against
+Two behaviours beyond ORCP v1.2 are modelled, because host code written against
 the simulator will otherwise break on the real board:
 
 **`STOP COAST` self-parks** (`coast_park`). It coasts to rest and *then* applies
@@ -198,7 +198,7 @@ The fields are:
 | `not_modelled` | no | `{"commands": [...], "status_fields": [...]}` — parts of the **real** device this profile does not reproduce. Purely declarative; announced at start-up so an unmodelled command reads as a stated limitation rather than a broken tool |
 
 ⚠️ **`config_decimals`, `coast_park` and `stop_hold` describe vendor extensions,
-not ORCP v1.1**, and all three default off. `base` therefore stays a clean
+not ORCP v1.2**, and all three default off. `base` therefore stays a clean
 reference implementation of the standard: a host that works against `base` is
 using nothing vendor-specific. Declaring a capability the device does not have
 is worse than declaring none, because the field then reads as data rather than
@@ -266,7 +266,7 @@ A profile declares its own omissions via `not_modelled`, and they are printed at
 start-up:
 
 ```
-ORCP Reference Simulator — proto ORCP/1.1, profile mc1 (hw=MC1), Level 2
+ORCP Reference Simulator — proto ORCP/1.2, profile mc1 (hw=MC1), Level 2
   NOT modelled: commands ENC, PID, SERIAL, BOOTLOADER (emulating 16 of 20) — these answer ERR code=BAD_CMD
   NOT modelled: STATUS fields il, ir, isense, casc, eff_lim, …
 ```
@@ -303,7 +303,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The suite checks v1.1 compliance (response formats, error codes, level gating)
+The suite checks v1.2 compliance (response formats, error codes, level gating)
 and the dynamic safety behaviour (heartbeat/command-timeout faults, e-stop
 latching, streaming).
 
