@@ -25,6 +25,21 @@ a call that this very instance fails, which is the exact failure this simulator
 exists to catch. `test_caps_is_filtered_by_conformance_level` asserts both halves
 together: absent from `CAPS` **and** rejected in fact.
 
+### Now advertises `proto=ORCP/1.2`
+
+`PROTO_VERSION` was held at `1.1` while v1.2 was being drafted. The simulator
+implements `CAPS` and emits `el`/`er`, both of which only v1.2 defines, so
+advertising 1.1 meant the reference implementation declared a version that did
+not define the commands it offered.
+
+### `test_mc1_identity` reads the versions from the profile
+
+They were literals in the test, which made the profile's firmware version a
+fact stated in two places - and the 1.20.0 re-sync updated only one. The
+firmware-drift tripwire lives in orcp-python's integration test, which pins the
+real version deliberately; the invariant here is only that INFO reflects the
+profile, so the test now asserts exactly that and cannot go stale again.
+
 ### `mc1` profile re-synced to firmware 1.20.0
 
 The profile claimed `fw=1.17.0` while the firmware was at **1.20.0**, and the

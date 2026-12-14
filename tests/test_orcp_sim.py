@@ -1,4 +1,4 @@
-"""Compliance and behaviour tests for the ORCP reference simulator (ORCP v1.1)."""
+"""Compliance and behaviour tests for the ORCP reference simulator (ORCP v1.2)."""
 import re
 import time
 import pytest
@@ -23,9 +23,9 @@ def mc1(tmp_path):
 # Identity / system
 # ---------------------------------------------------------------------------
 
-def test_info_advertises_v11_and_level(sim):
+def test_info_advertises_proto_and_level(sim):
     r = sim.handle_command("INFO")
-    assert "proto=ORCP/1.1" in r
+    assert "proto=ORCP/1.2" in r
     assert "fw=1.1.0" in r
     assert "level=2" in r
 
@@ -308,11 +308,20 @@ def test_base_profile_has_no_vendor_keys(sim):
 
 
 def test_mc1_identity(mc1):
+    """INFO must report exactly what the profile declares.
+
+    ⚠️ Read from the profile, not hardcoded. These strings used to be literals
+    here, which made the profile's version a fact stated in two places - and a
+    re-sync to firmware 1.20.0 updated one of them. The firmware-drift tripwire
+    lives in orcp-python's integration test, which pins the real version
+    deliberately; the invariant *here* is only that INFO reflects the profile.
+    """
+    ident = MC1_PROFILE["identity"]
     r = mc1.handle_command("INFO")
     assert "hw=MC1" in r
-    assert "bl=1.4.0" in r
-    assert "fw=1.17.0" in r
-    assert "level=2" in r
+    assert f"bl={ident['info_extra']['bl']}" in r
+    assert f"fw={ident['fw']}" in r
+    assert f"level={ident['level']}" in r
     assert "vendor=" not in r          # MC1 INFO carries no vendor/model fields
 
 
@@ -636,7 +645,7 @@ def test_websocket_transport(tmp_path):
             async with websockets.connect(f"ws://localhost:{port}") as ws:
                 await ws.send("INFO\n")
                 r = await asyncio.wait_for(ws.recv(), 3)
-                assert "proto=ORCP/1.1" in r and "level=2" in r
+                assert "proto=ORCP/1.2" in r and "level=2" in r
                 await ws.send("SET pid.kp=0.080\n")
                 r2 = await asyncio.wait_for(ws.recv(), 3)
                 assert "OK SET pid.kp=0.080" in r2

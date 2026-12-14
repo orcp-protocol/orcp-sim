@@ -45,7 +45,7 @@ import tempfile
 # Protocol-level constants (shared by all profiles)
 # ---------------------------------------------------------------------------
 
-PROTO_VERSION = "1.1"           # → proto=ORCP/1.1
+PROTO_VERSION = "1.2"           # → proto=ORCP/1.2
 SIM_UUID      = "00SIMULATED00FF"
 
 # ⚠️ PHYSICAL MODEL ONLY — what the simulated drivetrain can actually DELIVER
