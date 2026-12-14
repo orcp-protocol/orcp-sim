@@ -293,6 +293,35 @@ def test_streaming_emits_frames(sim):
         assert field in frames[0]
 
 
+def _first_frame(s):
+    for _ in range(30):
+        s.control_tick()
+        line = s.get_stream_line()
+        if line:
+            return line
+    raise AssertionError("no stream frame emitted")
+
+
+def test_encoder_fields_present_when_encoders_are_configured(sim):
+    sim.handle_command("STREAM ON 20")
+    frame = _first_frame(sim)
+    assert " el=" in frame and " er=" in frame
+
+
+def test_encoder_fields_absent_when_counts_per_rev_is_zero(sim):
+    """⚠️ ORCP v1.2 §4: a controller with kin.counts_per_rev=0 MUST NOT emit
+    el/er, because no count is defined. `el=0 er=0` is NOT the degraded answer —
+    it tells a host wheel position is available and reads as a stalled robot.
+    Absent and zero are different answers. MC1 FW 1.20.2 gates identically."""
+    sim.handle_command("SET kin.counts_per_rev=0")
+    sim.handle_command("STREAM ON 20")
+    frame = _first_frame(sim)
+    assert " el=" not in frame and " er=" not in frame
+    # the rest of the frame is unaffected
+    for field in ("tl=", "vl=", "dl=", "vbat=", "battery="):
+        assert field in frame
+
+
 # ---------------------------------------------------------------------------
 # WebSocket transport (optional 'web' extra)
 # ---------------------------------------------------------------------------

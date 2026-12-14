@@ -2,6 +2,40 @@
 
 ---
 
+## 0.4.1 — 2026-12-14
+
+### Fixed: `el`/`er` were emitted on a no-encoder platform
+
+ORCP v1.2 §4 says a controller configured with `kin.counts_per_rev=0` **MUST NOT**
+emit `el`/`er`, because no count is defined. 0.4.0 emitted them unconditionally,
+so the reference implementation violated a `MUST NOT` in the specification it
+exists to demonstrate.
+
+```
+# 0.4.0, with kin.counts_per_rev=0
+! STREAM tl=0.000 ... battery=93% t=0 el=0 er=0
+
+# 0.4.1
+! STREAM tl=0.000 ... battery=93% t=0
+```
+
+⚠️ **`el=0 er=0` is not a harmless zero.** Absent and zero are different
+answers: absent means the platform has no encoders, while zero means it has them
+and has not moved. A host that reads `el=0` every frame sees a robot whose
+wheels never turn — a permanently stalled drive — rather than one that cannot
+report position at all. A `ros2_control` hardware interface decides from exactly
+this whether to export position state interfaces, and the 0.4.0 behaviour would
+have made it export a position that never changes instead of failing loudly.
+
+MC1 FW 1.20.2 gates the same way (`App/Src/stream.c`); this brings the reference
+back in line with both the specification and the firmware.
+
+Found by cross-checking captured simulator output against the new `orcp-cpp`
+parser, which models the two cases as `std::optional` and so could not collapse
+them.
+
+---
+
 ## 0.4.0 — 2026-12-14
 
 ### `CAPS` (ORCP v1.2 §4)

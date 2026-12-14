@@ -725,13 +725,22 @@ class ORCPSim:
         ticks_per_frame = max(1, CONTROL_HZ // self.stream_rate)
         if self.tick_count % ticks_per_frame != 0:
             return None
-        return (
+        line = (
             f"! STREAM tl={self.target_l:.3f} tr={self.target_r:.3f} "
             f"vl={self.motor_l.filtered_vel:.3f} vr={self.motor_r.filtered_vel:.3f} "
             f"dl={self.motor_l.duty:.3f} dr={self.motor_r.duty:.3f} "
             f"vbat={self.vbat:.3f} battery={self._battery_field()} "
-            f"t={self.millis()} el={self.motor_l.counts} er={self.motor_r.counts}"
+            f"t={self.millis()}"
         )
+        # ⚠️ ORCP v1.2 §4: a controller configured with kin.counts_per_rev=0
+        # MUST NOT emit el/er, because no count is defined. Emitting `el=0 er=0`
+        # on a no-encoder platform is not a harmless zero — it tells a host that
+        # wheel position IS available and reads as a permanently stalled robot.
+        # Absent and zero are different answers. MC1 FW 1.20.2 gates the same
+        # way (App/Src/stream.c).
+        if int(self.cfg["kin.counts_per_rev"]) != 0:
+            line += f" el={self.motor_l.counts} er={self.motor_r.counts}"
+        return line
 
     # -- command dispatch --
 
