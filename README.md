@@ -50,6 +50,8 @@ commands:
 ```
 PING
 <<< OK PONG t=1234
+CAPS
+<<< OK CAPS cmd=PING,CAPS,CMD_VEL,WHEEL,STOP,STATUS,ENABLE,PRESET,INFO,HB,STREAM,GET,SET,SAVE,LOAD,DEFAULTS
 INFO
 <<< OK INFO fw=1.1.0 hw=ORCP-SIM proto=ORCP/1.1 vendor=ORCP-Project model=reference-sim level=2 uuid=00SIMULATED00FF
 PRESET NORMAL
@@ -69,9 +71,11 @@ flag. Commands above the active level return `ERR code=BAD_CMD`.
 
 | Level | `--level` | Commands available |
 |-------|-----------|--------------------|
-| 1 — Basic    | `1`         | `PING CMD_VEL WHEEL STOP STATUS ENABLE PRESET` (motion + mandatory safety) |
+| 1 — Basic    | `1`         | `PING CAPS CMD_VEL WHEEL STOP STATUS ENABLE PRESET` (motion + mandatory safety) |
 | 2 — Standard | `2` (default) | Level 1 **+** `INFO HB STREAM GET SET SAVE LOAD DEFAULTS` (runtime config with persistence, heartbeat & e-stop monitoring, telemetry streaming) |
 | 3 — Extended | `3`         | CAN binary encoding is not emulated over a PTY; behaves as Level 2 on this ASCII transport |
+
+`CAPS` (ORCP v1.2) is OPTIONAL at every level, so the simulator answers it at all three. Its reply is filtered by the configured level — a Level 1 instance does not advertise `GET`, because a Level 1 instance rejects `GET`.
 
 Notable v1.1 behaviours the simulator demonstrates:
 
@@ -244,19 +248,26 @@ genuinely new behaviour (custom telemetry physics, bespoke commands, new warn
 mechanism for profiles that need custom code is a planned future direction.
 
 ⚠️ **A vendor profile therefore models the PROTOCOL surface, not the whole
-command set.** The bundled `mc1` profile implements 15 of the controller's 20
-commands; `CAPS`, `ENC`, `PID`, `SERIAL` and `BOOTLOADER` answer
+command set.** The bundled `mc1` profile implements 16 of the controller's 20
+commands; `ENC`, `PID`, `SERIAL` and `BOOTLOADER` answer
 `ERR code=BAD_CMD`, and about a dozen vendor `STATUS` fields (`il`, `ir`,
 `casc`, `eff_lim`, `aux5v_*`, …) are absent. A host that uses only standard ORCP
 plus the declared extensions is fully exercised; a vendor tool that reaches for
 one of those commands will not run against the simulator.
+
+⚠️ **`CAPS` makes that gap visible on the wire.** Against the `mc1` profile it
+answers with the standard commands only, while a real MC1 also advertises `ENC`,
+`SERIAL` and `BOOTLOADER`. It cannot be fixed by listing those names in the
+profile: ORCP v1.2 forbids advertising a command the implementation does not
+support, and doing so would certify a host for a call that fails. See
+[`docs/vendor-surface-gap.md`](docs/vendor-surface-gap.md).
 
 A profile declares its own omissions via `not_modelled`, and they are printed at
 start-up:
 
 ```
 ORCP Reference Simulator — proto ORCP/1.1, profile mc1 (hw=MC1), Level 2
-  NOT modelled: commands CAPS, ENC, PID, SERIAL, BOOTLOADER (emulating 15 of 20) — these answer ERR code=BAD_CMD
+  NOT modelled: commands ENC, PID, SERIAL, BOOTLOADER (emulating 16 of 20) — these answer ERR code=BAD_CMD
   NOT modelled: STATUS fields il, ir, isense, casc, eff_lim, …
 ```
 

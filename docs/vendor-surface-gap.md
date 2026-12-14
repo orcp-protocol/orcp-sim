@@ -142,3 +142,35 @@ Nothing here blocks the 0.2.0 release: the simulator is correct about everything
 it does implement, and that was verified in the same pass. This is about how much
 of a vendor device a profile can usefully represent, and it should be decided
 deliberately rather than by accumulating flags in the core.
+
+
+---
+
+## Update 2026-12-14 — CAPS puts the gap on the wire
+
+ORCP v1.2 defines `CAPS`, which returns the list of commands an implementation
+provides. The simulator now implements it, and the MC1 profile no longer
+declares it unmodelled.
+
+⚠️ **This is the first time the gap is visible to a host rather than only to
+whoever reads the profile.** Against the `mc1` profile, `CAPS` answers with the
+standard commands only:
+
+```
+OK CAPS cmd=PING,CAPS,CMD_VEL,WHEEL,STOP,STATUS,ENABLE,PRESET,INFO,HB,STREAM,GET,SET,SAVE,LOAD,DEFAULTS
+```
+
+A real MC1 additionally advertises `ENC`, `SERIAL` and `BOOTLOADER`. A host that
+reads `CAPS` from the profile and concludes the device has no `ENC` is wrong
+about the real controller.
+
+➡️ **It cannot be fixed by adding names to the profile.** v1.2 says the response
+MUST NOT list a command the implementation does not support, and
+`test_caps_never_lists_a_command_it_rejects` enforces exactly that. Advertising
+`ENC` from a profile that cannot answer it would make the simulator
+non-conformant and would certify a host for a call that fails — the precise
+failure mode this simulator exists to prevent.
+
+📋 So the gap is now a reason to implement option(s) from §4 rather than a
+latent tidiness problem: a profile needs to supply real handlers before `CAPS`
+can tell the truth about a vendor device.

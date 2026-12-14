@@ -73,7 +73,7 @@ LINE_MAX   = 256                # §2.2 command-line cap
 
 # Command → minimum conformance level that implements it (§9).
 COMMAND_LEVEL = {
-    "PING": 1, "CMD_VEL": 1, "WHEEL": 1, "STOP": 1,
+    "PING": 1, "CAPS": 1, "CMD_VEL": 1, "WHEEL": 1, "STOP": 1,
     "STATUS": 1, "ENABLE": 1, "PRESET": 1,
     "INFO": 2, "HB": 2, "STREAM": 2,
     "GET": 2, "SET": 2, "SAVE": 2, "LOAD": 2, "DEFAULTS": 2,
@@ -780,6 +780,24 @@ class ORCPSim:
 
     def _cmd_PING(self, kv, bare):
         return f"OK PONG t={self.millis()}"
+
+    def _cmd_CAPS(self, kv, bare):
+        """ORCP v1.2 §4 — enumerate the commands this instance provides.
+
+        ⚠️ Built from COMMAND_LEVEL filtered by `self.level`, NOT from the whole
+        table. Commands above the configured level are refused with BAD_CMD, and
+        the spec says the response MUST NOT list a command the implementation
+        does not support. A Level 1 sim that advertised GET would certify a host
+        for a call this very instance rejects — the exact failure this simulator
+        exists to catch.
+
+        📋 The list is standard commands only. The sim's vendor extensions are
+        all PARAMETERS on standard commands (`STOP hold=`, `WHEEL mode=`), never
+        commands of their own, so the "MAY additionally list vendor-specific
+        commands" allowance has nothing to add here.
+        """
+        cmds = [c for c, lvl in COMMAND_LEVEL.items() if lvl <= self.level]
+        return "OK CAPS cmd=" + ",".join(cmds)
 
     def _vel_ceiling(self):
         """Velocity ceiling that over-range target PAIRS are scaled against.

@@ -2,6 +2,53 @@
 
 ---
 
+## 0.4.0 — unreleased
+
+### `CAPS` (ORCP v1.2 §4)
+
+ORCP v1.2 promotes `CAPS` from a reserved vendor name to a standard command, and
+the simulator now implements it — **ungated in `base`**. That is the opposite
+treatment from `coast_park` and `stop_hold`, which default off so `base` stays a
+clean reference of the standard; `CAPS` *is* the standard now, so a `base` that
+withheld it would be the thing that was wrong.
+
+```
+>>> CAPS
+<<< OK CAPS cmd=PING,CAPS,CMD_VEL,WHEEL,STOP,STATUS,ENABLE,PRESET,INFO,HB,STREAM,GET,SET,SAVE,LOAD,DEFAULTS
+```
+
+⚠️ **The reply is filtered by conformance level, not taken from the full command
+table.** A Level 1 instance rejects `GET` with `BAD_CMD`, so a Level 1 instance
+must not advertise it — v1.2 says the response MUST NOT list a command the
+implementation does not support. Advertising one anyway would certify a host for
+a call that this very instance fails, which is the exact failure this simulator
+exists to catch. `test_caps_is_filtered_by_conformance_level` asserts both halves
+together: absent from `CAPS` **and** rejected in fact.
+
+### `mc1` profile: `CAPS` removed from `not_modelled`
+
+The profile emulates 16 of the controller's 20 commands, up from 15. `ENC`,
+`PID`, `SERIAL` and `BOOTLOADER` still answer `ERR code=BAD_CMD`.
+
+⚠️ **`CAPS` puts the vendor-surface gap on the wire for the first time.** Against
+the `mc1` profile it lists the standard commands only, while a real MC1 also
+advertises `ENC`, `SERIAL` and `BOOTLOADER`. A host reading `CAPS` from the
+profile and concluding the device has no `ENC` is wrong about the real
+controller.
+
+➡️ It cannot be fixed by adding names to the profile — that would advertise
+commands the simulator rejects, breaking conformance and defeating the point.
+A profile needs real handlers first. Recorded in
+[`docs/vendor-surface-gap.md`](docs/vendor-surface-gap.md), which this turns from
+a latent tidiness problem into a reason to act.
+
+📋 `proto=` still reports `ORCP/1.1`. The simulator now implements two v1.2
+features (`el`/`er`, which it has emitted all along, and `CAPS`), so the
+declaration is behind — but v1.2 is not tagged yet, and claiming a version of an
+untagged spec is worse than lagging it. Bump `PROTO_VERSION` at the v1.2 release.
+
+---
+
 ## 0.3.1 — 2026-10-14
 
 ### `mc1` profile: `kin.max_v` default 1.0 → 0.40

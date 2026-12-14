@@ -35,6 +35,46 @@ def test_ping(sim):
 
 
 # ---------------------------------------------------------------------------
+# CAPS (ORCP v1.2 §4)
+# ---------------------------------------------------------------------------
+
+def test_caps_lists_every_standard_command_at_level_2(sim):
+    r = sim.handle_command("CAPS")
+    assert r.startswith("OK CAPS cmd=")
+    listed = r.split("cmd=", 1)[1].split(",")
+    assert listed == ["PING", "CAPS", "CMD_VEL", "WHEEL", "STOP", "STATUS",
+                      "ENABLE", "PRESET", "INFO", "HB", "STREAM",
+                      "GET", "SET", "SAVE", "LOAD", "DEFAULTS"]
+
+
+def test_caps_is_filtered_by_conformance_level(tmp_path):
+    """The spec forbids listing a command the implementation does not support.
+
+    ⚠️ This is the test that matters: a Level 1 instance refuses the Level 2
+    commands, so advertising them would certify a host for calls that fail. The
+    assertion is paired deliberately — absent from CAPS AND rejected in fact.
+    """
+    sim1 = ORCPSim(level=1, config_file=str(tmp_path / "l1.json"))
+    listed = sim1.handle_command("CAPS").split("cmd=", 1)[1].split(",")
+    for cmd in ("INFO", "HB", "STREAM", "GET", "SET", "SAVE", "LOAD", "DEFAULTS"):
+        assert cmd not in listed
+        assert "BAD_CMD" in sim1.handle_command(cmd)
+    for cmd in ("PING", "CAPS", "CMD_VEL", "WHEEL", "STOP", "STATUS",
+                "ENABLE", "PRESET"):
+        assert cmd in listed
+
+
+def test_caps_never_lists_a_command_it_rejects(sim):
+    """Every advertised command must at least not answer BAD_CMD."""
+    for cmd in sim.handle_command("CAPS").split("cmd=", 1)[1].split(","):
+        assert "BAD_CMD" not in sim.handle_command(cmd)
+
+
+def test_caps_rejects_unknown_parameters(sim):
+    assert "BAD_ARG" in sim.handle_command("CAPS foo=1")
+
+
+# ---------------------------------------------------------------------------
 # Presets — heartbeat decoupling (§5.5 / §9)
 # ---------------------------------------------------------------------------
 
@@ -792,14 +832,21 @@ class TestUnknownParameterRejection:
 def test_profile_declares_what_it_does_not_model(mc1, sim):
     """⚠️ A profile that emulates a real device must say what it leaves out.
 
-    The mc1 profile implements 15 of the controller's 20 commands. Without this
-    declaration a vendor tool reaching for CAPS or SERIAL gets a bare
-    `ERR code=BAD_CMD` and looks like a broken tool, rather than a simulator
-    that was never asked to model it. Purely declarative — it changes no
-    behaviour, and the commands still (correctly) ERR."""
+    The mc1 profile implements 16 of the controller's 20 commands. Without this
+    declaration a vendor tool reaching for SERIAL gets a bare `ERR code=BAD_CMD`
+    and looks like a broken tool, rather than a simulator that was never asked
+    to model it. Purely declarative — it changes no behaviour, and the commands
+    still (correctly) ERR.
+
+    📋 CAPS came OFF this list when ORCP v1.2 made it a standard command, which
+    is why the count moved from 15 to 16. The gap it leaves behind is a
+    different one: the profile's CAPS answer is honest about the simulator but
+    narrower than a real MC1's, because a profile cannot supply handlers for
+    ENC, SERIAL or BOOTLOADER. See docs/vendor-surface-gap.md."""
     from orcp_sim import PROFILES
     nm = PROFILES["mc1"]["not_modelled"]
-    assert "SERIAL" in nm["commands"] and "CAPS" in nm["commands"]
+    assert "SERIAL" in nm["commands"]
+    assert "CAPS" not in nm["commands"], "CAPS is standard as of v1.2"
     assert "il" in nm["status_fields"]
     # The declaration must be honest in BOTH directions: nothing listed as
     # unmodelled may actually be implemented.
